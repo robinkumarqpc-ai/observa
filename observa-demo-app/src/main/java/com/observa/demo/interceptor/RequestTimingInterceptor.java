@@ -1,6 +1,7 @@
 package com.observa.demo.interceptor;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,9 +23,15 @@ public class RequestTimingInterceptor implements HandlerInterceptor {
 
     private static final String START_TIME_ATTRIBUTE = RequestTimingInterceptor.class.getName() + ".startTime";
 
-    private final RestClient restClient;
+    private static final String API_KEY_HEADER = "X-API-Key";
 
-    public RequestTimingInterceptor(@Value("${observa.server.url}") String observaServerUrl) {
+    private final RestClient restClient;
+    private final String apiKey; // secret: never log it
+
+    public RequestTimingInterceptor(@Value("${observa.server.url}") String observaServerUrl,
+                                    @Value("${observa.api-key}") String apiKey) {
+        this.apiKey = apiKey;
+
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(1));
         requestFactory.setReadTimeout(Duration.ofSeconds(2));
@@ -49,6 +56,7 @@ public class RequestTimingInterceptor implements HandlerInterceptor {
             return;
         }
         long durationMs = (System.nanoTime() - start) / 1_000_000;
+        Instant observedAt = Instant.now();
 
         String method = request.getMethod();
         String uri = request.getRequestURI();
@@ -56,19 +64,21 @@ public class RequestTimingInterceptor implements HandlerInterceptor {
 
         log.info("method={} uri={} status={} durationMs={}", method, uri, status, durationMs);
 
-        Thread.ofVirtual().start(() -> sendTelemetry(method, uri, status, durationMs));
+        Thread.ofVirtual().start(() -> sendTelemetry(method, uri, status, durationMs, observedAt));
     }
 
-    private void sendTelemetry(String method, String uri, int status, long durationMs) {
+    private void sendTelemetry(String method, String uri, int status, long durationMs, Instant observedAt) {
         try {
             restClient.post()
                     .uri("/telemetry/requests")
+                    .header(API_KEY_HEADER, apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of(
                             "method", method,
                             "uri", uri,
                             "status", status,
-                            "durationMs", durationMs))
+                            "durationMs", durationMs,
+                            "observedAt", observedAt.toString()))
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientException e) {

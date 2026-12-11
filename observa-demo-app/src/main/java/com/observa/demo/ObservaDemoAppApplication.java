@@ -10,3 +10,4 @@ public class ObservaDemoAppApplication {
         SpringApplication.run(ObservaDemoAppApplication.class, args);
     }
 }
+

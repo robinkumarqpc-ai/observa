@@ -10,3 +10,4 @@ public class ObservaServerApplication {
         SpringApplication.run(ObservaServerApplication.class, args);
     }
 }
+ 

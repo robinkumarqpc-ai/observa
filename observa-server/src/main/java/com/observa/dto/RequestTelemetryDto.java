@@ -1,5 +1,7 @@
 package com.observa.dto;
 
+import java.time.Instant;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -27,6 +29,9 @@ public record RequestTelemetryDto(
 
         @NotNull
         @PositiveOrZero
-        Long durationMs
+        Long durationMs,
+
+        @NotNull
+        Instant observedAt
 ) {
 }
